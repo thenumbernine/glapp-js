@@ -1767,6 +1767,7 @@ return sdl
 				'inttypes.lua',
 				'limits.lua',
 				'math.lua',
+				'semaphore.lua',
 				'setjmp.lua',
 				'stdarg.lua',
 				'stdbool.lua',
