@@ -1282,16 +1282,11 @@ if (listenersForType.length != 1) {
 local filename = ...
 filename = filename and tostring(filename) or nil
 local ffi = require 'ffi'
-local sdl = require 'sdl'
-local cb = sdl.__currentSDLShowOpenFileDialogCallback
+local cb = require 'js'.__currentSDLShowOpenFileDialogCallback
 if not cb then
 	error("SDL_ShowOpenFileDialog: couldn't find callback")
 end
-
-local filenames = ffi.new('char*[2]')
-filenames[0] = ffi.cast('char*', filename)
-filenames[1] = nil
-cb(nil, filenames, nil)
+cb(filename)
 `, filename);
 			}, 100);
 		});
@@ -1299,11 +1294,7 @@ cb(nil, filenames, nil)
 			if (luaJsScope.currentSDLShowOpenFileDialogCallback) {
 				// call this with null for filelist
 				lua.run(`
-local sdl = require 'sdl'
-local cb = sdl.__currentSDLShowOpenFileDialogCallback
-if not cb then
-	error("SDL_ShowOpenFileDialog: couldn't find callback")
-end
+local cb = require 'js'.__currentSDLShowOpenFileDialogCallback
 if not cb then
 	error("SDL_ShowOpenFileDialog: couldn't find callback")
 end
@@ -1653,20 +1644,50 @@ return {
 		},
 		sdl : () => {
 			FS.writeFile(
-				'/sdl/sdl.lua',
-`-- add a shim layer for lua-ffi-wasm
--- need this to wrap my own SDL_ShowOpenFileDialog
--- it won't cause a horrible performance hit, right?
-local oldsdl = require 'sdl.ffi.sdl3'
-local sdl = setmetatable({}, {__index = oldsdl})
+				'/sdl/filectl.lua',
+`
+local class = require 'ext.class'
 
-sdl.SDL_ShowOpenFileDialog = function(callback, userdata, window, filters, nfilters, default_location, allow_many)
-	assert(callback, "SDL_ShowOpenFileDialog needs a callback")
-	sdl.__currentSDLShowOpenFileDialogCallback = callback
-	require 'js'.luaJsScope.SDL_ShowOpenFileDialog()	-- this will not block.  that's what the clalback is for.
+local OpenControl = class()
+
+function OpenControl:init(window)
 end
 
-return sdl
+function OpenControl:show()
+	require 'js'.__currentSDLShowOpenFileDialogCallback = function(fn)
+		self.gotfn = fn
+	end
+
+	require 'js'.luaJsScope.SDL_ShowOpenFileDialog()
+end
+
+function OpenControl:check(callback)
+	if self.gotfn then
+		local fn = self.gotfn
+		self.gotfn = nil
+		callback(fn)
+	end
+end
+
+
+local SaveControl = class()
+
+function SaveControl:init(window)
+end
+
+function SaveControl:show()
+	--require 'js'.luaJsScope.SDL_ShowSaveFileDialog()
+	print'SaveControl:show'
+end
+
+function SaveControl:check(callback)
+end
+
+
+return {
+	Open = OpenControl,
+	Save = SaveControl,
+}
 `,
 				{encoding:'binary'});
 		},
