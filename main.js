@@ -1281,8 +1281,7 @@ if (listenersForType.length != 1) {
 				lua.run(`
 local filename = ...
 filename = filename and tostring(filename) or nil
-local ffi = require 'ffi'
-local cb = require 'js'.__currentSDLShowOpenFileDialogCallback
+local cb = require 'sdl.filectl'.__currentSDLShowOpenFileDialogCallback
 if not cb then
 	error("SDL_ShowOpenFileDialog: couldn't find callback")
 end
@@ -1294,7 +1293,7 @@ cb(filename)
 			if (luaJsScope.currentSDLShowOpenFileDialogCallback) {
 				// call this with null for filelist
 				lua.run(`
-local cb = require 'js'.__currentSDLShowOpenFileDialogCallback
+local cb = require 'sdl.filectl'.__currentSDLShowOpenFileDialogCallback
 if not cb then
 	error("SDL_ShowOpenFileDialog: couldn't find callback")
 end
@@ -1646,15 +1645,18 @@ return {
 			FS.writeFile(
 				'/sdl/filectl.lua',
 `
+local M = {}
+
 local class = require 'ext.class'
 
 local OpenControl = class()
+M.Open = OpenControl
 
 function OpenControl:init(window)
 end
 
 function OpenControl:show()
-	require 'js'.__currentSDLShowOpenFileDialogCallback = function(fn)
+	M.__currentSDLShowOpenFileDialogCallback = function(fn)
 		self.gotfn = fn
 	end
 
@@ -1671,6 +1673,7 @@ end
 
 
 local SaveControl = class()
+M.Save = SaveControl
 
 function SaveControl:init(window)
 end
@@ -1684,10 +1687,7 @@ function SaveControl:check(callback)
 end
 
 
-return {
-	Open = OpenControl,
-	Save = SaveControl,
-}
+return M
 `,
 				{encoding:'binary'});
 		},
