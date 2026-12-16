@@ -1525,12 +1525,26 @@ print('SDL3App self.renderer', self.renderer)
 
 	local GLApp = saferequire 'gl.app'
 	if GLApp then
-		-- insert a yield into the main loop
+		--[[ insert a yield into the main loop
 		GLApp.postUpdate = function()
 			local sdl = require 'sdl'
 			sdl.SDL_GL_SwapWindow()
 			coroutine.yield()
 		end
+		--]]
+		-- [[ but if you do that then any app that overrides GLApp.postUpdate (like numo9) will stall forever
+		-- so here is a deeper override:
+		local oldsdl = require 'sdl'
+		local sdl = setmetatable({
+			SDL_GL_SwapWindow = function(...)
+				coroutine.yield()
+				return oldsdl.SDL_GL_SwapWindow(...)
+			end,
+		}, {__index=oldsdl})
+		package.loaded['sdl'] = sdl
+		package.loaded['sdl.sdl'] = sdl
+		package.loaded['sdl.sdl3'] = sdl
+		--]]
 
 		-- same as SDLApp, GLApp's initWindow's creating GL context works on desktop GL, vulkan, webgpu
 		-- but not in emscripten, so ...
