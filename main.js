@@ -167,6 +167,7 @@ TODO black-hole-skymap, but the lua ver is in a subdir of the js ver ... but may
 
 let stdoutTA;
 let luaJsScope;
+
 const luaPrint = s => {
 	if (stdoutTA) {
 		stdoutTA.value += s + '\n';
@@ -182,22 +183,25 @@ const luaPrintErr = s => {
 	console.log('#1>', s);	//log here too?
 	console.log(new Error().stack);
 };
+
+// lua = lua<->js interop layer
 let lua = await newLua({
 	print : luaPrint,
 	printErr : luaPrintErr,
 });
-const luaCmdHistory = [];
-let luaCmdHistoryIndex = 0;
-// lua = lua<->js interop layer
 // lua.M = lua wasm lib
-
-const M = lua.lib;
-const FS = M.FS;
-
+let M = lua.lib;
+let FS = M.FS;
 //debugging
 window.lua = lua;
 window.M = M;
 window.FS = FS;
+
+
+
+const luaCmdHistory = [];
+let luaCmdHistoryIndex = 0;
+
 
 
 const refreshEditMode = () => {
@@ -768,6 +772,7 @@ const onUploadForPath = (path) => {
 		});
 		/**/
 	};
+
 	FS.chdir('/');
 	makeFileDiv('/', '/', undefined);
 	FS.chdir('/');
@@ -1154,12 +1159,31 @@ const closeCanvas = () => {
 let loadPackagesForFile;	// testing this as a feature, but it's not used atm ...
 const doRun = async () => {
 
+	// also shut down cimgui if it was opened ...
+	lua.run(`
+print('testing shutdown of old imgui ctx...')
+local ffi = require 'ffi'
+local js = require 'js'
+local luaJsScope = js.luaJsScope
+if luaJsScope
+and luaJsScope.imguiCtx
+then
+print('shutting down old imgui ctx', luaJsScope.imguiCtx)
+	local ctx = ffi.cast('ImGuiContext*', luaJsScope.imguiCtx)
+	local ig = require 'imgui'
+	ig.ImGui_ImplOpenGL3_Shutdown()
+	ig.ImGui_ImplSDL3_Shutdown()
+	ig.igDestroyContext(luaJsScope.imguiCtx)
+end
+`);
+
 	// we need to make sure the old setInterval is dead before starting the new one ...
 	// ... or else the next update could kill us ...
 	if (luaJsScope && luaJsScope.app3DMainInterval) {
 		clearInterval(luaJsScope.app3DMainInterval);
 		luaJsScope.app3DMainInterval = undefined;
 	}
+
 
 	document.title = runfile;
 
@@ -1195,7 +1219,6 @@ const doRun = async () => {
 	};
 	resetListeners();
 	app3DResize();
-
 
 
 	// make a new state
@@ -1412,6 +1435,8 @@ xpcall(function()
 
 	bit = require 'bit'		-- provide a luajit-equivalent bit library for the Lua 5.4 operators
 
+	-- TODO patching files instead of saferequire might be faster and cleaner
+
 	local function saferequire(...)
 		local args = table.pack(...)
 		local result
@@ -1540,6 +1565,17 @@ print('GLApp self.sdlCtx', self.sdlCtx)
 		end
 	end
 
+	local ImGuiApp = saferequire 'imgui.app'
+	if ImGuiApp then
+		local oldImGuiApp_initGL = ImGuiApp.initGL
+		function ImGuiApp:initGL(...)
+			local result = table.pack(oldImGuiApp_initGL(self, ...))
+print('ImGuiApp self.imguiCtx', self.imguiCtx)
+			-- hmm, how to save this between js->lua calls ...
+			luaJsScope.imguiCtx = tonumber(ffi.cast('intptr_t', self.imguiCtx))
+			return table.unpack(result, result.n)
+		end
+	end
 
 	-- If it's a langfix file then route it through langfix ...
 	-- TODO this here or outside the lua.run() or indicate in the UI or flags?
