@@ -1525,15 +1525,17 @@ print('SDL3App self.renderer', self.renderer)
 
 	local GLApp = saferequire 'gl.app'
 	if GLApp then
-		--[[ insert a yield into the main loop
-		GLApp.postUpdate = function()
+		-- [[ insert a yield into the main loop
+		function GLApp:postUpdate()
 			local sdl = require 'sdl'
-			sdl.SDL_GL_SwapWindow()
+			sdl.SDL_GL_SwapWindow(self.window)
 			coroutine.yield()
 		end
 		--]]
 		-- [[ but if you do that then any app that overrides GLApp.postUpdate (like numo9) will stall forever
 		-- so here is a deeper override:
+		-- and this works for numo9 but why is it freezing up for everything else (that worked for above)?
+		-- so I guess use both?
 		local oldsdl = require 'sdl'
 		local sdl = setmetatable({
 			SDL_GL_SwapWindow = function(...)
@@ -1543,7 +1545,12 @@ print('SDL3App self.renderer', self.renderer)
 		}, {__index=oldsdl})
 		package.loaded['sdl'] = sdl
 		package.loaded['sdl.sdl'] = sdl
-		package.loaded['sdl.sdl3'] = sdl
+		package.loaded['sdl.ffi.sdl2'] = sdl
+		package.loaded['sdl.ffi.sdl3'] = sdl
+		-- and if we do this then no need to re-yield within SDLApp.postUpdate so restore it to nothing...
+		if SDLApp then
+			SDLApp.postUpdate = function() end
+		end
 		--]]
 
 		-- same as SDLApp, GLApp's initWindow's creating GL context works on desktop GL, vulkan, webgpu
