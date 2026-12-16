@@ -1507,6 +1507,9 @@ print('SDL3App self.window', self.window)
 print('SDL3App self.renderer', self.renderer)
 			--]]
 
+			-- welp seems now in SDL3 emscripten that SDL_CreateWindowAndRenderer inits default clear color to white, so reset it.
+			require'gl'.glClearColor(0,0,0,0)
+
 			luaJsScope.sdlWindow = tonumber(ffi.cast('intptr_t', self.window))
 
 			-- TODO what if it's more than 32bit ...
