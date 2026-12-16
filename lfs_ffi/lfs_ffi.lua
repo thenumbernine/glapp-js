@@ -5,7 +5,16 @@ local M = {}
 local FS = require 'js'.FS
 
 function M.setmode(path, mode)
-	FS:chmod(path, mode)
+	local result, err
+	xpcall(function()
+		FS:chmod(path, mode)
+		result = true
+	end, function(err_)
+print('FS.cwd error', err_)
+		err = err_
+	end)
+	-- TODO instead return errnolib.str()
+	return result, err
 end
 
 function M.link(old, new, sym)
@@ -32,10 +41,57 @@ function M.dir(path)
 	end)
 end
 
-function M.currentdir() return FS:cwd() end
-function M.chdir(path) FS:chdir(path) end	-- what happens upon fail?
-function M.mkdir(path, mode) FS:mkdir(path, mode) end
-function M.rmdir(path) FS:rmdir(path) end
+function M.currentdir()
+	local result, err
+	xpcall(function()
+		result = FS:cwd()
+	end, function(err_)
+print('FS.cwd error', err_)
+		err = err_
+	end)
+	-- TODO instead return errnolib.str()
+	return result, err
+end
+
+function M.chdir(path)
+	local result, err
+	xpcall(function()
+		FS:chdir(path)
+		result = true
+	end, function(err_)
+print('FS.chdir error', err_)
+		err = err_
+	end)
+	-- TODO instead return errnolib.str()
+	return result, err
+end
+
+function M.mkdir(path, mode)
+	local result, err
+	xpcall(function()
+		FS:mkdir(path, mode)
+		result = true
+	end, function(err_)
+print('FS.mkdir error', err_)
+		err = err_
+	end)
+	-- TODO instead return errnolib.str()
+	return result, err
+end
+
+function M.rmdir(path)
+	local result, err
+	xpcall(function()
+		FS:rmdir(path)
+		result = true
+	end, function(err_)
+print('FS.rmdir error', err_)
+		err = err_
+	end)
+	-- TODO instead return errnolib.str()
+	return result, err
+end
+
 
 local has_table_new, new_tab = pcall(require, "table.new")
 if not has_table_new or type(new_tab) ~= "function" then
