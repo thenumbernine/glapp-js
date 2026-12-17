@@ -197,7 +197,7 @@ window.lua = lua;
 window.M = M;
 window.FS = FS;
 
-const downloadFile = (path) => {
+const downloadFile = (path, name) => {
 	const data = FS.readFile(path, {encoding:'binary'});
 	const blob = new Blob([data]);	//TODO {type:mimeType} based on extension or something idk
 	const url = URL.createObjectURL(blob);
@@ -632,7 +632,7 @@ const onUploadForPath = (path) => {
 		};
 
 		const onDownload = () => {
-			downloadFile(path);
+			downloadFile(path, name);
 		};
 
 		const onNewFile = () => {
@@ -1712,6 +1712,7 @@ return {
 local M = {}
 
 local class = require 'ext.class'
+local path = require 'ext.path'
 
 local OpenControl = class()
 M.Open = OpenControl
@@ -1760,7 +1761,7 @@ function SaveControl:check(callback)
 		-- assume the function is populated
 		-- and download it
 		local luaJsScope = require 'js'.luaJsScope
-		luaJsScope:SDL_SaveFile(fn)
+		luaJsScope:SDL_SaveFile(fn, path(fn):getname())
 		os.remove(fn)
 	end
 end
