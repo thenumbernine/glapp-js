@@ -197,6 +197,16 @@ window.lua = lua;
 window.M = M;
 window.FS = FS;
 
+const downloadFile = (path) => {
+	const data = FS.readFile(path, {encoding:'binary'});
+	const blob = new Blob([data]);	//TODO {type:mimeType} based on extension or something idk
+	const url = URL.createObjectURL(blob);
+	//TODO URL.revokeObjectURL eventually / upon finish
+	A({
+		href : url,
+		download : name,
+	}).click();
+};
 
 
 const luaCmdHistory = [];
@@ -622,15 +632,7 @@ const onUploadForPath = (path) => {
 		};
 
 		const onDownload = () => {
-			const data = FS.readFile(path, {encoding:'binary'});
-			const blob = new Blob([data]);	//TODO {type:mimeType} based on extension or something idk
-			const url = URL.createObjectURL(blob);
-			//TODO URL.revokeObjectURL eventually / upon finish
-
-			A({
-				href : url,
-				download : name,
-			}).click();
+			downloadFile(path);
 		};
 
 		const onNewFile = () => {
@@ -1326,6 +1328,8 @@ cb(nil, nil, nil)
 		});
 	};
 
+	luaJsScope.SDL_SaveFile = downloadFile;
+
 	// Would be nice if emscripten's sdl lib had callbacks
 	// I guess I can just wrap my own shim layer in
 	// Sucks that I have to do this in each JS project that wants to use SDL ...
@@ -1738,12 +1742,27 @@ M.Save = SaveControl
 function SaveControl:init(window)
 end
 
+-- ok in the desktop world, this pops up and waits for user response to get a filename,
+-- then check() next runs when one is picked
+-- but in js world, this will simply flag to 'check' that it's ready
+-- the filename will be a temp file
+-- check() will fill it
+-- and then the browser will download it
 function SaveControl:show()
-	--require 'js'.luaJsScope.SDL_ShowSaveFileDialog()
-	print'SaveControl:show'
+	self.checkReady = true
 end
 
 function SaveControl:check(callback)
+	if self.checkReady then
+		self.checkReady = nil	-- just run once
+		local fn = os.tmpname()
+		callback(fn)
+		-- assume the function is populated
+		-- and download it
+		local luaJsScope = require 'js'.luaJsScope
+		luaJsScope:SDL_SaveFile(fn)
+		os.remove(fn)
+	end
 end
 
 
