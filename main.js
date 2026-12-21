@@ -181,7 +181,7 @@ const luaPrintErr = s => {
 		stdoutTA.scrollTop = stdoutTA.scrollHeight;
 	}
 	console.log('#1>', s);	//log here too?
-	console.log(new Error().stack);
+	//console.log(new Error().stack);	// nah, too many stderr:write's aren't real errors...
 };
 
 // lua = lua<->js interop layer
